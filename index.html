@@ -228,9 +228,16 @@ let born=0;
 soot.addEventListener('pointerdown',e=>{ if(stage<0)return; if(!born){born=performance.now(); try{audio()}catch{ac=null} $('intro').classList.add('off')} down=true; try{soot.setPointerCapture(e.pointerId)}catch{} px=e.clientX;py=e.clientY; if(!busy)scratch(px+.1,py) });
 soot.addEventListener('pointermove',e=>{ if(!down||busy)return; const l=e.getCoalescedEvents?e.getCoalescedEvents():[]; (l.length?l:[e]).forEach(q=>{if(!busy)scratch(q.clientX,q.clientY)}) });
 for(const k of ['pointerup','pointercancel'])soot.addEventListener(k,()=>{down=false;wake()});
-const wake=()=>{ if(ac&&ac.state!=='running'&&!document.hidden)ac.resume().then(()=>{if(!busy&&born)tune()}).catch(()=>{}) };
+// iPhone en mode silencieux : une piste muette en boucle fait passer la page en « lecture audio »
+let hush=null;
+const unmute=()=>{ if(!hush){ const n=8000,b=new Uint8Array(44+n).fill(128),v=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+    w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+    let t='';for(const x of b)t+=String.fromCharCode(x);
+    hush=document.createElement('audio');hush.setAttribute('playsinline','');hush.setAttribute('x-webkit-airplay','deny');hush.disableRemotePlayback=true;hush.loop=true;hush.preload='auto';hush.src='data:audio/wav;base64,'+btoa(t) }
+  if(hush.paused)hush.play().catch(()=>{}) };
+const wake=()=>{ if(born&&ac&&!document.hidden)unmute(); if(ac&&ac.state!=='running'&&!document.hidden)ac.resume().then(()=>{if(!busy&&born)tune()}).catch(()=>{}) };
 for(const k of ['touchend','click'])document.addEventListener(k,wake);
-document.addEventListener('visibilitychange',()=>{ if(ac)document.hidden?ac.suspend():ac.resume() });
+document.addEventListener('visibilitychange',()=>{ if(hush)document.hidden?hush.pause():hush.play().catch(()=>{}); if(ac)document.hidden?ac.suspend():ac.resume() });
 soot.addEventListener('contextmenu',e=>e.preventDefault());
 let lw=0; const fit=()=>{ if(innerWidth===lw&&Math.abs(innerHeight-H)<140)return; lw=innerWidth; size(); if(stage<3||!soot.classList.contains('gone')){coat(); if(soot.classList.contains('gone'))gl.length=0; if(stage>=0&&!busy)ready()} };
 addEventListener('resize',fit); fit(); document.fonts&&document.fonts.load('20px "Rozha One"'); stage=0; show(0); coat(); ready(); requestAnimationFrame(frame);
